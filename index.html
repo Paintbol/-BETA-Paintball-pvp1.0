@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paintball PVP 3D</title>
+<style>
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+  body{margin:0;overflow:hidden;background:#090d16;font-family:system-ui,sans-serif;color:#fff}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  .top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .hud-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{background:rgba(12,18,32,0.85);border:1px solid rgba(255,255,255,0.25);padding:8px 14px;border-radius:14px;font-weight:700;font-size:14px}
+  .hp-bar-wrap{width:140px;height:14px;background:#1f2937;border-radius:99px;overflow:hidden;border:1px solid rgba(255,255,255,0.25);margin-top:4px}
+  #hp-fill{width:100%;height:100%;background:linear-gradient(90deg,#10b981,#34d399);transition:width 0.15s}
+  #boss-hud{position:absolute;top:72px;left:50%;transform:translateX(-50%);width:min(420px,85vw);background:rgba(20,10,30,0.9);border:2px solid #a855f7;border-radius:16px;padding:8px 14px;display:none;text-align:center}
+  #boss-name{font-size:13px;font-weight:900;color:#e9d5ff;margin-bottom:4px}
+  .boss-bar{width:100%;height:14px;background:#1e1b4b;border-radius:99px;overflow:hidden}
+  #boss-fill{width:100%;height:100%;background:linear-gradient(90deg,#ec4899,#8b5cf6);transition:width 0.15s}
+  #crosshair{position:absolute;top:50%;left:50%;width:24px;height:24px;transform:translate(-50%,-50%);pointer-events:none}
+  #crosshair::before,#crosshair::after{content:'';position:absolute;background:#fff;box-shadow:0 0 4px #000}
+  #crosshair::before{left:11px;top:2px;width:2px;height:20px}
+  #crosshair::after{top:11px;left:2px;width:20px;height:2px}
+  #hitmarker{position:absolute;top:50%;left:50%;width:32px;height:32px;transform:translate(-50%,-50%) rotate(45deg);opacity:0;transition:opacity 0.12s}
+  #hitmarker::before,#hitmarker::after{content:'';position:absolute;background:#ff3b7f}
+  #hitmarker::before{left:14px;top:0;width:4px;height:32px}
+  #hitmarker::after{top:14px;left:0;width:32px;height:4px}
+  #toast{position:absolute;top:125px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:2px solid #38bdf8;color:#fff;padding:8px 18px;border-radius:99px;font-weight:800;font-size:15px;opacity:0;transition:opacity 0.2s}
+  .ctrl-btn{pointer-events:auto;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:14px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer}
+  #exit-training-btn{background:linear-gradient(135deg,#ef4444,#b91c1c);border-color:#fca5a5;display:none}
+  #joystick-zone{position:absolute;bottom:24px;left:24px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,0.1);border:2px solid rgba(255,255,255,0.3);pointer-events:auto;touch-action:none}
+  #joystick-knob{position:absolute;top:50%;left:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.5)}
+  #shoot-btn{position:absolute;bottom:32px;right:28px;width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ff4d94,#be185d);border:3px solid #fff;color:#fff;font-weight:900;font-size:14px;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+  #cam-btn{position:absolute;bottom:132px;right:34px;pointer-events:auto}
+  #lobby{position:fixed;inset:0;background:radial-gradient(circle at top,#1e293b,#090d16 75%);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;overflow-y:auto}
+  .card{width:min(680px,96vw);background:rgba(15,23,42,0.95);border:2px solid rgba(56,189,248,0.45);border-radius:24px;padding:22px;text-align:center}
+  .title{font-size:clamp(28px,6vw,46px);font-weight:950;margin:0;color:#38bdf8}
+  .subtitle{color:#94a3b8;font-size:14px;margin:6px 0 18px}
+  .chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:18px}
+  .char-card{background:rgba(30,41,59,0.8);border:2px solid rgba(255,255,255,0.15);border-radius:18px;padding:14px;cursor:pointer}
+  .char-card.active{border-color:#38bdf8;background:rgba(56,189,248,0.2)}
+  .char-icon{font-size:36px;margin-bottom:6px}
+  .char-name{font-weight:800;font-size:16px}
+  .char-gun{font-size:12px;color:#cbd5e1;margin-top:4px}
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .main-btn{border:none;border-radius:16px;padding:14px 22px;font-weight:900;font-size:15px;cursor:pointer;color:#fff}
+  .btn-play{background:#16a34a}
+  .btn-stage7{background:#7c3aed}
+  .btn-train{background:#d97706}
+  .btn-sec{background:#334155}
+  #settings-modal,#end-modal{position:fixed;inset:0;background:rgba(2,6,23,0.85);display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+  .modal-box{width:min(400px,92vw);background:#0f172a;border:2px solid #38bdf8;border-radius:22px;padding:22px;text-align:center}
+  .opt-row{margin:16px 0;text-align:left}
+  .opt-row label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+  select,input[type=range]{width:100%;padding:10px;border-radius:12px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="top-bar">
+    <div class="hud-group">
+      <div class="badge">
+        <div id="stage-label">Fase 1: O Sítio</div>
+        <div class="hp-bar-wrap"><div id="hp-fill"></div></div>
+      </div>
+      <div class="badge" id="enemies-label">Inimigos: 2</div>
+      <div class="badge" id="fps-label">60 FPS</div>
+    </div>
+    <div class="hud-group">
+      <button class="ctrl-btn" id="exit-training-btn">🚪 Sair do Modo Treino</button>
+      <button class="ctrl-btn" id="hud-settings-btn">⚙️ Config</button>
+    </div>
+  </div>
+  <div id="boss-hud">
+    <div id="boss-name">BOSS OTAKU GIGANTE — ASSIS BRASIL, AC (CENTRO - CASAS 432 / 423)</div>
+    <div class="boss-bar"><div id="boss-fill"></div></div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hitmarker"></div>
+  <div id="toast"></div>
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+  <button class="ctrl-btn" id="cam-btn">🎥 Câmera: 1ª Pessoa</button>
+  <button id="shoot-btn">🎯<br>ATIRAR</button>
+</div>
+<div id="lobby">
+  <div class="card">
+    <h1 class="title">PAINTBALL PVP</h1>
+    <p class="subtitle" id="sub-txt">Escolha seu personagem, ajuste o som e entre na arena 3D realista!</p>
+    <div class="chars">
+      <div class="char-card active" data-char="cowboy">
+        <div class="char-icon">🤠</div>
+        <div class="char-name" id="c-cowboy">Boiadeiro</div>
+        <div class="char-gun" id="g-cowboy">Lançador Verde</div>
+      </div>
+      <div class="char-card" data-char="military">
+        <div class="char-icon">🪖</div>
+        <div class="char-name" id="c-mil">Menino Verde Militar</div>
+        <div class="char-gun" id="g-mil">Lançador Verde Militar</div>
+      </div>
+      <div class="char-card" data-char="y2k">
+        <div class="char-icon">🕶️</div>
+        <div class="char-name" id="c-y2k">Menina Estilo Y2K</div>
+        <div class="char-gun" id="g-y2k">Lançador Preto e Rosa</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="main-btn btn-play" id="start-btn">▶️ JOGAR (FASE 1)</button>
+      <button class="main-btn btn-stage7" id="stage7-btn">⚡ Quer ir diretamente para a Fase 7?</button>
+      <button class="main-btn btn-train" id="train-btn">🎯 Modo Treino</button>
+      <button class="main-btn btn-sec" id="lobby-settings-btn">⚙️ Configurações</button>
+    </div>
+  </div>
+</div>
+<div id="settings-modal">
+  <div class="modal-box">
+    <h2 style="margin-top:0" id="set-title">⚙️ Configurações</h2>
+    <div class="opt-row">
+      <label id="lang-label">Idioma do Jogo:</label>
+      <select id="lang-select">
+        <option value="pt">Português (Brasil)</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
+    <div class="opt-row">
+      <label id="vol-label">Volume do Som: <span id="vol-val">70%</span></label>
+      <input type="range" id="vol-slider" min="0" max="100" value="70">
+    </div>
+    <button class="main-btn btn-play" style="width:100%" id="settings-ok">OK</button>
+  </div>
+</div>
+<div id="end-modal">
+  <div class="modal-box">
+    <h2 id="end-title" style="margin-top:0">Vitória!</h2>
+    <p id="end-desc" style="color:#cbd5e1;margin-bottom:18px">Você venceu a batalha!</p>
+    <button class="main-btn btn-play" style="width:100%" id="end-btn">Voltar ao Lobby</button>
+  </div>
+</div>
+
+<!-- Trechos JavaScript recebidos na conversa. A implementação intermediária não foi enviada integralmente. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let audioCtx = null, masterGain = null, volume = 0.7, musicTimer = null, currentMusicMode = 'none';
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = volume;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, dur, type='triangle', gainVal=0.18, delay=0) {
+  if (!audioCtx || volume <= 0) return;
+  const t = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(gainVal, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + dur);
+}
+function startMusic(mode) {
+  initAudio();
+  if (currentMusicMode === mode) return;
+  currentMusicMode = mode; clearInterval(musicTimer);
+  let step = 0;
+  const lobbyNotes = Array.of(261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 392.00);
+  const fightNotes = Array.of(196.00, 233.08, 261.63, 293.66, 311.13, 293.66, 261.63, 233.08);
+  musicTimer = setInterval(() => {
+    if (!audioCtx || volume <= 0) return;
+    if (mode === 'lobby') {
+      const f = lobbyNotes[step % lobbyNotes.length];
+      playTone(f, 0.24, 'sine', 0.12);
+      if (step % 2 === 0) playTone(f * 0.5, 0.3, 'triangle', 0.1);
+    } else if (mode === 'fight') {
+      const f = fightNotes[step % fightNotes.length];
+      playTone(f, 0.16, 'sawtooth', 0.09);
+      if (step % 4 === 0) playTone(98, 0.2, 'square', 0.12);
+    }
+    step++;
+  }, mode === 'lobby' ? 300 : 190);
+}
+function playShootSound(isEnemy=false) {
+  initAudio();
+  playTone(isEnemy ? 220 : 420, 0.11, 'square', 0.14);
+  playTone(isEnemy ? 130 : 180, 0.14, 'sine', 0.16, 0.03);
+}
+function playHitSound() {
+  initAudio();
+  playTone(680, 0.08, 'triangle', 0.22);
+  playTone(920, 0.1, 'sine', 0.2, 0.04);
+}
+
+/*
+  O usuário também enviou trechos de i18n, configuração Three.js, texturas,
+  estado do jogo, criação de armas/personagens e o laço animate().
+  Eles estão incompletos ou interrompidos no meio de funções.
+  Para não inventar o código original, esses trechos não são executados aqui.
+*/
+
+/* INCOMPLETO: faltam as funções intermediárias do jogo e os controles.
+   O trecho final de animate() enviado pelo usuário depende dessas funções
+   e de variáveis que não foram incluídas integralmente. */
+</script>
+</body>
+</html>
